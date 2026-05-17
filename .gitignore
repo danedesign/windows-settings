@@ -2,3 +2,5 @@
 .dotnet-install.ps1
 bin/
 obj/
+bin-codex/
+obj-codex/
