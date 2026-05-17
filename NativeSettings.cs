@@ -723,6 +723,11 @@ internal static class NativeSettings
             "WindowsSettingsClone",
             "operations.jsonl");
 
+    public static string DefaultDriverBackupDirectory =>
+        Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),
+            "WindowsSettingsCloneDriverBackup");
+
     public static string CurrentWallpaperPath =>
         ReadCurrentUserString(DesktopKey, "WallPaper", string.Empty);
 
@@ -994,6 +999,19 @@ internal static class NativeSettings
         return RunPowerShellCapture($"Disable-PnpDevice -InstanceId '{EscapePowerShellSingleQuotedString(id)}' -Confirm:$false").Trim();
     }
 
+    public static string RestartPnpDevice(string instanceId)
+    {
+        var id = RequireNonEmpty(instanceId, "设备实例 ID");
+        var script = $@"
+$id = '{EscapePowerShellSingleQuotedString(id)}'
+Disable-PnpDevice -InstanceId $id -Confirm:$false -ErrorAction Stop | Out-Null
+Start-Sleep -Milliseconds 700
+Enable-PnpDevice -InstanceId $id -Confirm:$false -ErrorAction Stop | Out-Null
+'设备重启命令已发送。'";
+
+        return RunPowerShellCapture(script).Trim();
+    }
+
     public static string GetPnpDeviceDetails(string instanceId)
     {
         var id = RequireNonEmpty(instanceId, "设备实例 ID");
@@ -1090,6 +1108,21 @@ ConvertTo-Json -InputObject @($drivers) -Depth 3";
         return uninstallDevices
             ? RunProcessCapture("pnputil.exe", "/delete-driver", name, "/uninstall").Trim()
             : RunProcessCapture("pnputil.exe", "/delete-driver", name).Trim();
+    }
+
+    public static string ExportDriverPackage(string publishedName, string targetDirectory)
+    {
+        var name = RequirePublishedDriverName(publishedName);
+        var directory = RequireNonEmpty(targetDirectory, "驱动备份目录");
+        Directory.CreateDirectory(directory);
+        return RunProcessCapture("pnputil.exe", "/export-driver", name, directory).Trim();
+    }
+
+    public static string ExportAllDriverPackages(string targetDirectory)
+    {
+        var directory = RequireNonEmpty(targetDirectory, "驱动备份目录");
+        Directory.CreateDirectory(directory);
+        return RunProcessCapture("pnputil.exe", "/export-driver", "*", directory).Trim();
     }
 
     public static IReadOnlyList<ScheduledTaskInfo> GetScheduledTasks(string? taskPath, int limit)

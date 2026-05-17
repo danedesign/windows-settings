@@ -1934,6 +1934,11 @@ public partial class MainWindow
         publishedNameBox.Width = 180;
         publishedNameBox.HorizontalAlignment = HorizontalAlignment.Left;
         driverCard.Children.Add(publishedNameBox);
+        driverCard.Children.Add(CreateSmallLabel("备份目录"));
+        var backupDirectoryBox = CreateTextInput(NativeSettings.DefaultDriverBackupDirectory);
+        backupDirectoryBox.Width = 520;
+        backupDirectoryBox.HorizontalAlignment = HorizontalAlignment.Left;
+        driverCard.Children.Add(backupDirectoryBox);
 
         var driverActions = new WrapPanel();
         var listDriversButton = CreateActionButton("查看驱动包");
@@ -1951,6 +1956,27 @@ public partial class MainWindow
             MessageBox.Show(string.Join(Environment.NewLine, lines), "驱动包", MessageBoxButton.OK, MessageBoxImage.Information);
         });
         driverActions.Children.Add(listDriversButton);
+
+        var exportDriverButton = CreateActionButton("导出驱动包");
+        exportDriverButton.Click += (_, _) => TryApply(() =>
+        {
+            var output = NativeSettings.ExportDriverPackage(publishedNameBox.Text, backupDirectoryBox.Text);
+            MessageBox.Show(string.IsNullOrWhiteSpace(output) ? "驱动包导出命令已发送。" : output, "驱动包", MessageBoxButton.OK, MessageBoxImage.Information);
+        });
+        driverActions.Children.Add(exportDriverButton);
+
+        var exportAllDriversButton = CreateActionButton("导出全部驱动包");
+        exportAllDriversButton.Click += (_, _) => TryApply(() =>
+        {
+            if (MessageBox.Show($"要把系统中可导出的驱动包导出到 {backupDirectoryBox.Text} 吗？", "驱动包", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+            {
+                return;
+            }
+
+            var output = NativeSettings.ExportAllDriverPackages(backupDirectoryBox.Text);
+            MessageBox.Show(string.IsNullOrWhiteSpace(output) ? "全部驱动包导出命令已发送。" : output, "驱动包", MessageBoxButton.OK, MessageBoxImage.Information);
+        });
+        driverActions.Children.Add(exportAllDriversButton);
 
         var deleteDriverButton = CreateActionButton("删除未使用驱动包");
         deleteDriverButton.Click += (_, _) => TryApply(() =>
@@ -2023,6 +2049,27 @@ public partial class MainWindow
             });
             row.Children.Add(ejectButton);
 
+            var restartButton = CreateActionButton("重启设备");
+            restartButton.Click += (_, _) => TryApply(() =>
+            {
+                if (!ConfirmPnpDeviceAction(
+                    "重启设备",
+                    title,
+                    device,
+                    "应用会先禁用再启用该设备，网络、显示、磁盘、USB 控制器或系统设备可能会暂时中断。"))
+                {
+                    return;
+                }
+
+                var output = NativeSettings.RestartPnpDevice(device.InstanceId);
+                MessageBox.Show(string.IsNullOrWhiteSpace(output) ? "设备重启命令已发送。" : output, "PnP 设备", MessageBoxButton.OK, MessageBoxImage.Information);
+                if (_selectedPage is not null)
+                {
+                    ShowSettingsPage(_selectedPage);
+                }
+            });
+            row.Children.Add(restartButton);
+
             var enableButton = CreateActionButton("启用设备");
             enableButton.Click += (_, _) => TryApply(() =>
             {
@@ -2038,7 +2085,11 @@ public partial class MainWindow
             var disableButton = CreateActionButton("禁用设备");
             disableButton.Click += (_, _) => TryApply(() =>
             {
-                if (MessageBox.Show($"确认要禁用 {title} 吗？", "PnP 设备", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
+                if (!ConfirmPnpDeviceAction(
+                    "禁用设备",
+                    title,
+                    device,
+                    "禁用关键设备可能导致网络、输入、显示、磁盘或系统功能中断。"))
                 {
                     return;
                 }
@@ -2055,7 +2106,11 @@ public partial class MainWindow
             var removeButton = CreateActionButton("移除设备");
             removeButton.Click += (_, _) => TryApply(() =>
             {
-                if (MessageBox.Show($"确认要移除设备节点 {title} 吗？这不会删除驱动包，扫描硬件后设备可能会重新出现。", "PnP 设备", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
+                if (!ConfirmPnpDeviceAction(
+                    "移除设备节点",
+                    title,
+                    device,
+                    "这不会删除驱动包，扫描硬件后设备可能会重新出现；关键设备被移除可能影响当前会话。"))
                 {
                     return;
                 }
@@ -2070,6 +2125,52 @@ public partial class MainWindow
             row.Children.Add(removeButton);
             deviceCard.Children.Add(row);
         }
+    }
+
+    private bool ConfirmPnpDeviceAction(string action, string title, PnpDeviceInfo device, string consequence)
+    {
+        var criticalPrefix = IsPotentiallyCriticalDevice(device)
+            ? "这是可能影响启动、网络、磁盘、输入、显示或系统稳定性的设备。\n\n"
+            : string.Empty;
+
+        return MessageBox.Show(
+            $"{criticalPrefix}确认要{action} {title} 吗？\n\n{consequence}",
+            "PnP 设备",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Warning,
+            MessageBoxResult.No) == MessageBoxResult.Yes;
+    }
+
+    private static bool IsPotentiallyCriticalDevice(PnpDeviceInfo device)
+    {
+        var deviceClass = device.Class ?? string.Empty;
+        var text = $"{device.FriendlyName} {device.InstanceId}".ToUpperInvariant();
+        var criticalClasses = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "Computer",
+            "DiskDrive",
+            "Display",
+            "HDC",
+            "Keyboard",
+            "Mouse",
+            "Net",
+            "Processor",
+            "SCSIAdapter",
+            "System",
+            "USB"
+        };
+
+        if (criticalClasses.Contains(deviceClass))
+        {
+            return true;
+        }
+
+        return text.Contains("ROOT\\", StringComparison.OrdinalIgnoreCase)
+            || text.Contains("ACPI", StringComparison.OrdinalIgnoreCase)
+            || text.Contains("PCI\\VEN_", StringComparison.OrdinalIgnoreCase)
+            || text.Contains("BOOT", StringComparison.OrdinalIgnoreCase)
+            || text.Contains("STORAGE", StringComparison.OrdinalIgnoreCase)
+            || text.Contains("CONTROLLER", StringComparison.OrdinalIgnoreCase);
     }
 
     private void RenderDiskVolumesPage()
@@ -6431,7 +6532,7 @@ public partial class MainWindow
                     new("计划任务", "查看、启动、停止、启用或禁用系统计划任务。", "server:scheduled-tasks", "\uE823"),
                     new("环境变量", "查看、创建、修改或删除用户和系统环境变量。", "server:environment", "\uE8B7"),
                     new("进程", "查看内存占用最高的进程并按 PID 结束进程。", "server:processes", "\uE756"),
-                    new("PnP 设备", "查看 PnP 设备、硬件扫描、安全移除和第三方驱动包。", "server:pnp-devices", "\uE772"),
+                    new("PnP 设备", "查看 PnP 设备、重启/安全移除和第三方驱动包备份。", "server:pnp-devices", "\uE772"),
                     new("远程管理", "WinRM、Remote Registry 和远程桌面核心开关。", "server:remote-management", "\uE8AF"),
                     new("Windows 更新维护", "更新服务、自动更新策略和更新操作。", "server:windows-update", "\uE895")
                 ])

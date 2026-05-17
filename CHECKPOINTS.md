@@ -4,12 +4,12 @@ Last updated: 2026-05-17
 
 ## Current Progress Estimate
 
-Overall completion for the Windows Server Core workstation settings goal: **about 88%**.
+Overall completion for the Windows Server Core workstation settings goal: **about 90%**.
 
 - Windows 10 LTSC Settings entry coverage: **95%+**
-- Directly editable settings: **about 78%**
-- Server Core workstation maintenance coverage: **about 88%**
-- Control Panel/MMC replacement depth: **about 72%**
+- Directly editable settings: **about 79%**
+- Server Core workstation maintenance coverage: **about 90%**
+- Control Panel/MMC replacement depth: **about 74%**
 - Packaging, elevation, logging, and reliability: **about 74%**
 
 ## Completed Checkpoints
@@ -32,7 +32,7 @@ Overall completion for the Windows Server Core workstation settings goal: **abou
 - [x] BitLocker status, suspend, and resume.
 - [x] Disk/volume status, volume label change, scan, analyze, and optimize.
 - [x] Process list and process termination by PID.
-- [x] PnP device list, detailed property/driver view, hardware rescan, safe eject request, device-node removal, and enable/disable actions.
+- [x] PnP device list, detailed property/driver view, hardware rescan, device restart, safe eject request, device-node removal, critical-device warnings, and enable/disable actions.
 - [x] Remote management for WinRM, Remote Registry, Remote Desktop, and NLA.
 - [x] Windows Update maintenance for services, policy, scan/download/install actions.
 - [x] Scheduled task list, path filtering, start/stop, enable/disable.
@@ -47,7 +47,7 @@ Overall completion for the Windows Server Core workstation settings goal: **abou
 - [x] Sound page upgraded with Core Audio endpoint listing, default playback/recording device selection, and legacy Wave volume control.
 - [x] Display page upgraded with supported display-mode enumeration and confirmed resolution/refresh-rate/color-depth switching.
 - [x] PnP device management expanded with hardware scan and detailed device property viewing.
-- [x] Driver package maintenance added for non-Inbox driver package listing, safe delete, and uninstall/delete through pnputil.
+- [x] Driver package maintenance added for non-Inbox driver package listing, single/bulk export backup, safe delete, and uninstall/delete through pnputil.
 - [x] Runtime/elevation page added with visible admin state, restart as administrator, and application operation log.
 - [x] Application operation logging added for UI setting actions, including success/failure, error summaries without raw command arguments, export, and clear actions.
 - [x] Deployment basics added: application manifest, package metadata, and `publish-win-x64.ps1` single-file publish script.
@@ -62,6 +62,8 @@ Overall completion for the Windows Server Core workstation settings goal: **abou
 - [ ] Latest retry after manifest/publish additions now stops even earlier on denied write access to a temporary file under `obj`.
 - [ ] Latest retry after PnP driver maintenance changes still stops on denied write access to a temporary file under `obj`.
 - [ ] Latest retry after log export changes still stops on denied write access to a temporary file under `obj`.
+- [ ] Latest retry after driver restart/export changes still stops on denied write access to a temporary file under `obj`.
+- [ ] Latest retry after bulk driver export changes still stops on denied write access to a temporary file under `obj`.
 - [ ] Direct `CoreCompile` is not a useful workaround in this environment because it runs without resolved framework references and reports missing `System`/WPF namespaces.
 - [ ] Git is not available in this shell environment, so changes cannot be committed here.
 
@@ -69,7 +71,7 @@ Overall completion for the Windows Server Core workstation settings goal: **abou
 
 - [ ] Fix the WPF build cache permission issue and run a real build.
 - [ ] Improve device management:
-  driver package export/backup, device restart, and clearer critical-device warnings.
+  richer device dependency warnings and optional dependency graph before destructive actions.
 - [ ] Improve application logging:
   optional command output capture for non-sensitive operations and log filtering.
 - [ ] Improve elevation handling:
